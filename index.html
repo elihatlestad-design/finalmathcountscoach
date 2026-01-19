@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>MathCounts Study Tool</title>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #0c1024;
+  color: #f2f2f2;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+}
+.container {
+  background: #171c3a;
+  padding: 25px;
+  border-radius: 14px;
+  width: 580px;
+}
+h1, h2 { text-align: center; }
+select, input, button {
+  width: 100%;
+  padding: 8px;
+  margin-top: 6px;
+  font-size: 15px;
+}
+button {
+  background: #4cafef;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.secondary { background: #ffcc66; color: #000; }
+.problem {
+  font-size: 20px;
+  margin: 15px 0;
+  text-align: center;
+}
+.explain {
+  background: #10142e;
+  padding: 10px;
+  border-radius: 8px;
+  margin-top: 10px;
+  display: none;
+}
+.stats, .leaderboard {
+  margin-top: 12px;
+  font-size: 14px;
+  text-align: center;
+}
+.leaderboard ol {
+  padding-left: 20px;
+  text-align: left;
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+<h1>MathCounts Study Tool</h1>
+<h2>For Mrs. Haskins’ and Mrs. Kaips’ Classes</h2>
+
+<input id="playerName" placeholder="Enter your name">
+
+<select id="grade">
+  <option value="6">6th Grade</option>
+  <option value="7">7th Grade</option>
+  <option value="8">8th Grade</option>
+</select>
+
+<select id="difficulty">
+  <option value="easy">Easy</option>
+  <option value="medium">Medium</option>
+  <option value="hard">Hard</option>
+</select>
+
+<select id="category">
+  <option value="vocab">Vocabulary</option>
+  <option value="arithmetic">Arithmetic</option>
+  <option value="fractions">Fractions</option>
+  <option value="algebra">Algebra</option>
+  <option value="geometry">Geometry</option>
+  <option value="exponents">Exponents</option>
+</select>
+
+<div class="problem" id="problem">Press Start</div>
+<input id="answer" disabled placeholder="Your answer">
+
+<button onclick="submitAnswer()">Submit</button>
+<button class="secondary" onclick="skip()">I Don’t Know</button>
+<button onclick="startGame()">Start / Reset</button>
+
+<div class="stats">
+✅ Correct: <span id="correct">0</span> |
+❌ Wrong: <span id="wrong">0</span> |
+❓ Skipped: <span id="skipped">0</span>
+</div>
+
+<div class="explain" id="explain"></div>
+
+<div class="leaderboard">
+<h3>Leaderboard (This Device)</h3>
+<ol id="board"></ol>
+</div>
+</div>
+
+<script>
+let current;
+let correct = 0, wrong = 0, skipped = 0;
+let leaderboard = JSON.parse(localStorage.getItem("leaderboard") || "[]");
+
+function r(a,b){ return Math.floor(Math.random()*(b-a+1))+a; }
+
+const vocab = [
+["A number that divides evenly into another","factor","Divides with no remainder."],
+["A number greater than 1 with exactly two factors","prime","Only 1 and itself."],
+["Distance around a circle","circumference","Circle version of perimeter."],
+["Comparison of two quantities","ratio","Written like 3:2."],
+["Out of 100","percent","Means per hundred."],
+["Middle value in a data set","median","Order first."],
+["Average","mean","Add then divide."]
+];
+
+function generateProblem(){
+  const cat = category.value;
+  let q,a,e;
+
+  if(cat==="vocab"){
+    let v = vocab[r(0,vocab.length-1)];
+    [q,a,e] = v;
+  }
+
+  if(cat==="arithmetic"){
+    let x=r(20,150), y=r(10,90);
+    q=`${x} + ${y}`;
+    a=x+y;
+    e="Add the two numbers.";
+  }
+
+  if(cat==="fractions"){
+    let a1=r(1,9), b1=r(2,9), a2=r(1,9), b2=r(2,9);
+    q=`${a1}/${b1} + ${a2}/${b2}`;
+    a=(a1*b2+a2*b1)/(b1*b2);
+    e="Find common denominator, then add numerators.";
+  }
+
+  if(cat==="algebra"){
+    let m=r(2,8), b=r(1,15), c=r(20,80);
+    q=`${m}x + ${b} = ${c}`;
+    a=(c-b)/m;
+    e="Subtract, then divide.";
+  }
+
+  if(cat==="geometry"){
+    let s=r(3,12);
+    q=`Square side ${s}. Area?`;
+    a=s*s;
+    e="Area = side × side.";
+  }
+
+  if(cat==="exponents"){
+    let b=r(2,6), p1=r(2,4), p2=r(1,p1);
+    q=`${b}^${p1} ÷ ${b}^${p2}`;
+    a=Math.pow(b,p1-p2);
+    e="Subtract exponents with same base.";
+  }
+
+  current={a:a.toString().toLowerCase(), e:e};
+  problem.textContent=q;
+  explain.style.display="none";
+}
+
+function startGame(){
+  correct=wrong=skipped=0;
+  updateStats();
+  answer.disabled=false;
+  generateProblem();
+}
+
+function submitAnswer(){
+  let user=answer.value.toLowerCase();
+  if(user==current.a || Math.abs(user-current.a)<0.01){
+    correct++;
+  } else {
+    wrong++;
+    showExplain(user);
+  }
+  answer.value="";
+  updateStats();
+  generateProblem();
+}
+
+function skip(){
+  skipped++;
+  showExplain("Skipped");
+  updateStats();
+  generateProblem();
+}
+
+function showExplain(user){
+  explain.innerHTML=`You answered: <b>${user}</b><br>
+Correct answer: <b>${current.a}</b><br>
+Why: ${current.e}`;
+  explain.style.display="block";
+}
+
+function updateStats(){
+  correctSpan.textContent=correct;
+  wrongSpan.textContent=wrong;
+  skippedSpan.textContent=skipped;
+}
+
+function saveScore(){
+  let name=playerName.value||"Anonymous";
+  leaderboard.push({name,score:correct});
+  leaderboard.sort((a,b)=>b.score-a.score);
+  leaderboard=leaderboard.slice(0,10);
+  localStorage.setItem("leaderboard",JSON.stringify(leaderboard));
+}
+
+function renderBoard(){
+  board.innerHTML="";
+  leaderboard.forEach(e=>{
+    let li=document.createElement("li");
+    li.textContent=`${e.name}: ${e.score}`;
+    board.appendChild(li);
+  });
+}
+
+window.addEventListener("beforeunload", saveScore);
+renderBoard();
+</script>
+
+</body>
+</html>
